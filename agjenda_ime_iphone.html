@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f7f5f1">
+<title>Agjenda ime</title>
+<style>
+:root{--ink:#242522;--muted:#777970;--paper:#f7f5f1;--card:#fff;--line:#e9e6df;--accent:#526b5b;--soft:#eaf0eb;--danger:#a34d45}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:620px;margin:auto;padding:calc(20px + env(safe-area-inset-top)) 18px calc(30px + env(safe-area-inset-bottom))}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px}
+.brand{font-size:13px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase}
+h1{font-size:30px;margin:5px 0 0;letter-spacing:-.8px}
+.date{color:var(--muted);font-size:14px;margin-top:8px}
+.pill{background:var(--soft);color:var(--accent);padding:8px 11px;border-radius:20px;font-size:12px;font-weight:650}
+.summary{background:#e9eee9;border-radius:20px;padding:18px;margin:22px 0}
+.summary strong{font-size:28px;display:block;margin-top:3px}.summary span{font-size:13px;color:#5f6d62}
+.sectionhead{display:flex;justify-content:space-between;align-items:center;margin:25px 2px 12px}
+h2{font-size:18px;margin:0}.muted{color:var(--muted);font-size:13px}
+button{font:inherit;cursor:pointer;border:0}
+.primary{background:var(--accent);color:white;border-radius:14px;padding:13px 17px;font-weight:650}
+.secondary{background:var(--soft);color:var(--accent);border-radius:12px;padding:10px 12px;font-weight:600}
+.list{display:grid;gap:10px}
+.item{background:var(--card);border:1px solid var(--line);border-radius:17px;padding:15px;display:grid;grid-template-columns:5px 1fr auto;gap:13px;align-items:start}
+.stripe{background:var(--accent);border-radius:5px;height:100%;min-height:58px}
+.name{font-weight:700;font-size:16px}.details{font-size:13px;color:var(--muted);margin-top:5px;line-height:1.5}
+.time{font-size:13px;font-weight:700;color:var(--accent);white-space:nowrap}
+.actions{display:flex;gap:8px;margin-top:11px}.tiny{font-size:12px;background:#f2f1ed;padding:7px 9px;border-radius:9px;color:#555}
+.tiny.delete{color:var(--danger)}
+.done .name{text-decoration:line-through;color:#85877f}.done .stripe{background:#b9c1ba}
+.empty{padding:25px;text-align:center;color:var(--muted);background:white;border:1px dashed var(--line);border-radius:17px;line-height:1.5}
+form{background:white;border:1px solid var(--line);border-radius:20px;padding:17px;margin-top:15px}
+label{display:block;font-size:13px;font-weight:650;margin:12px 0 6px}
+input,textarea{width:100%;padding:13px;border:1px solid var(--line);border-radius:12px;background:#fcfbf9;font:16px inherit;color:var(--ink)}
+textarea{min-height:72px;resize:vertical}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.formbuttons{display:flex;gap:9px;margin-top:17px}.formbuttons button{flex:1}
+.note{font-size:12px;color:var(--muted);line-height:1.5;margin:16px 3px}
+.hidden{display:none}
+footer{text-align:center;color:#92948c;font-size:11px;margin-top:28px}
+</style>
+</head>
+<body>
+<main>
+<header><div><div class="brand">Agjenda personale</div><h1>Agjenda ime</h1><div class="date" id="today"></div></div><div class="pill">Në shqip ♥</div></header>
+<section class="summary"><span>Takime të planifikuara</span><strong id="count">0</strong><span id="summaryText">Shto takimin tënd të parë.</span></section>
+<div class="sectionhead"><h2>Takimet e mia</h2><button class="primary" id="showForm">＋ Shto takim</button></div>
+<form id="entryForm" class="hidden">
+<h2 id="formTitle">Takim i ri</h2>
+<label for="person">Emri / Personi</label><input id="person" required placeholder="p.sh. Arbeni">
+<div class="grid">
+<div><label for="day">Data</label><input id="day" type="date" required></div>
+<div><label for="hour">Ora</label><input id="hour" type="time" required></div>
+</div>
+<label for="place">Vendi / Adresa</label><input id="place" placeholder="Ku duhet të shkosh?">
+<label for="notes">Shënime</label><textarea id="notes" placeholder="Çfarë duhet të mbash mend?"></textarea>
+<div class="formbuttons"><button type="button" class="secondary" id="cancel">Anulo</button><button class="primary" type="submit">Ruaj takimin</button></div>
+</form>
+<div class="list" id="list"></div>
+<p class="note">Kujtesat me njoftim kërkojnë leje nga iPhone-i. Ky version i parë i ruan takimet në këtë pajisje dhe mund të kontrollojë alarmet kur faqja është e hapur. Për alarm të garantuar edhe kur aplikacioni është i mbyllur, përdor edhe aplikacionin Përkujtesat (Reminders) të iPhone-it.</p>
+<footer>Të dhënat ruhen lokalisht në këtë shfletues.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let entries=JSON.parse(localStorage.getItem('agjenda-ime')||'[]'), editing=null, notified=new Set();
+const today=new Date(); $('today').textContent=today.toLocaleDateString('sq-AL',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+$('day').value=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+function save(){localStorage.setItem('agjenda-ime',JSON.stringify(entries));render()}
+function render(){
+ entries.sort((a,b)=>(a.day+a.hour).localeCompare(b.day+b.hour));
+ const upcoming=entries.filter(x=>!x.done && new Date(x.day+'T'+x.hour)>new Date());
+ $('count').textContent=upcoming.length;
+ $('summaryText').textContent=upcoming.length?'Takimet që ende të presin.':'Nuk ke takime të ardhshme.';
+ $('list').innerHTML='';
+ if(!entries.length){$('list').innerHTML='<div class="empty">Ende nuk ke shënuar asnjë takim.<br>Shtyp “Shto takim” për të filluar. </div>';return}
+ entries.forEach(x=>{
+  const d=new Date(x.day+'T'+x.hour);
+  const el=document.createElement('article');el.className='item'+(x.done?' done':'');
+  const info=document.createElement('div');
+  const nm=document.createElement('div');nm.className='name';nm.textContent=x.person;
+  const det=document.createElement('div');det.className='details';
+  det.textContent=d.toLocaleDateString('sq-AL',{weekday:'short',day:'numeric',month:'short',year:'numeric'})+(x.place?' · '+x.place:'')+(x.notes?' · '+x.notes:'');
+  info.append(nm,det);
+  const time=document.createElement('div');time.className='time';time.textContent=x.hour;
+  const stripe=document.createElement('div');stripe.className='stripe';
+  const wrap=document.createElement('div');wrap.style.gridColumn='2 / 4';wrap.className='actions';
+  const done=document.createElement('button');done.className='tiny';done.textContent=x.done?'Rikthe':'E kryer';done.onclick=()=>{x.done=!x.done;save()};
+  const edit=document.createElement('button');edit.className='tiny';edit.textContent='Ndrysho';edit.onclick=()=>openEdit(x.id);
+  const del=document.createElement('button');del.className='tiny delete';del.textContent='Fshi';del.onclick=()=>{if(confirm('A dëshiron ta fshish këtë takim?')){entries=entries.filter(z=>z.id!==x.id);save()}};
+  wrap.append(done,edit,del);el.append(stripe,info,time,wrap);$('list').append(el);
+ });
+}
+function openEdit(id){const x=entries.find(z=>z.id===id);editing=id;$('formTitle').textContent='Ndrysho takimin';$('person').value=x.person;$('day').value=x.day;$('hour').value=x.hour;$('place').value=x.place||'';$('notes').value=x.notes||'';$('entryForm').classList.remove('hidden');$('person').focus()}
+$('showForm').onclick=()=>{editing=null;$('entryForm').reset();$('day').value=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);$('formTitle').textContent='Takim i ri';$('entryForm').classList.remove('hidden');$('person').focus()};
+$('cancel').onclick=()=>$('entryForm').classList.add('hidden');
+$('entryForm').onsubmit=e=>{e.preventDefault();const x={id:editing||String(Date.now()),person:$('person').value.trim(),day:$('day').value,hour:$('hour').value,place:$('place').value.trim(),notes:$('notes').value.trim(),done:false};if(editing){const old=entries.find(z=>z.id===editing);x.done=old.done;Object.assign(old,x)}else entries.push(x);save();$('entryForm').classList.add('hidden');$('entryForm').reset()};
+async function checkAlarms(){
+ const now=Date.now();
+ for(const x of entries){if(x.done)continue;const t=new Date(x.day+'T'+x.hour).getTime();for(const [key,offset,msg] of [['15',15*60000,'Takimi yt fillon pas 15 minutash.'],['0',0,'Tani është koha e takimit!']]){const id=x.id+'-'+key;if(!notified.has(id)&&now>=t-offset&&now<t-offset+60000){notified.add(id);if('Notification'in window){if(Notification.permission==='granted')new Notification('Agjenda ime: '+x.person,{body:msg});else alert('Agjenda ime\\n'+x.person+' — '+msg)}else alert('Agjenda ime\\n'+x.person+' — '+msg)}}}
+}
+render();setInterval(checkAlarms,15000);
+</script>
+</body></html>
