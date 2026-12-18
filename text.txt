@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="sq">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Agjenda" />
+  <title>Agjenda me Alarm</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: #0f172a; color: #f8fafc; min-height: 100vh; padding: 16px; padding-bottom: 40px; }
+    .container { max-width: 480px; margin: 0 auto; }
+    .card { background: #1e293b; border-radius: 16px; padding: 16px; margin-bottom: 14px; border: 1px solid #334155; }
+    h1 { font-size: 20px; margin-bottom: 4px; }
+    .sub { font-size: 13px; color: #94a3b8; margin-bottom: 12px; }
+    .clock { font-size: 32px; font-weight: 700; text-align: center; background: #0f172a; padding: 12px; border-radius: 12px; color: #38bdf8; letter-spacing: 1px; margin-bottom: 12px; }
+    .btn { width: 100%; padding: 12px; border: none; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 8px; }
+    .btn-primary { background: #3b82f6; color: #fff; }
+    .btn-warn { background: #f59e0b; color: #0f172a; }
+    .btn-success { background: #10b981; color: #fff; }
+    .btn-danger { background: #ef4444; color: #fff; }
+    label { display: block; font-size: 13px; color: #cbd5e1; margin: 10px 0 4px; }
+    input, textarea { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; font-size: 15px; }
+    textarea { resize: vertical; min-height: 60px; }
+    .row { display: flex; gap: 8px; }
+    .row > div { flex: 1; }
+    .item { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 12px; margin-top: 10px; }
+    .item-title { font-size: 16px; font-weight: 700; color: #f8fafc; }
+    .item-meta { font-size: 13px; color: #38bdf8; margin: 4px 0; }
+    .item-note { font-size: 13px; color: #cbd5e1; margin-bottom: 8px; }
+    .item-actions { display: flex; gap: 8px; }
+    .item-actions button { flex: 1; padding: 8px; font-size: 13px; border-radius: 8px; border: none; cursor: pointer; font-weight: 600; }
+    .status { font-size: 13px; text-align: center; color: #94a3b8; margin-top: 8px; }
+    .status.ok { color: #34d399; }
+
+    /* Ekrani si thirrje telefonike */
+    #alarmOverlay {
+      display: none; position: fixed; inset: 0; background: #0f172a; z-index: 9999;
+      flex-direction: column; align-items: center; justify-content: center; padding: 24px; text-align: center;
+    }
+    #alarmOverlay.active { display: flex; }
+    .ring-circle {
+      width: 110px; height: 110px; border-radius: 50%; background: #ef4444;
+      display: flex; align-items: center; justify-content: center; font-size: 48px;
+      margin-bottom: 24px; animation: pulse 1s infinite;
+    }
+    @keyframes pulse { 0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239,68,68,0.7); } 70% { transform: scale(1.08); box-shadow: 0 0 0 25px rgba(239,68,68,0); } 100% { transform: scale(1); } }
+    #alarmWhere { font-size: 26px; font-weight: 700; margin-bottom: 10px; }
+    #alarmNote { font-size: 16px; color: #cbd5e1; margin-bottom: 30px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>Agjenda me Alarm</h1>
+      <div class="sub">Shënime & përkujtues me zë si thirrje</div>
+      <div class="clock" id="clock">00:00:00</div>
+      <button class="btn btn-warn" id="enableBtn" onclick="enableAudio()">Aktivizo Zërin / Alarmin</button>
+      <div class="status" id="audioStatus">Zëri nuk është aktivizuar ende.</div>
+      <button class="btn btn-primary" onclick="testAlarm()">Testo Alarmin</button>
+    </div>
+
+    <div class="card">
+      <h1>Shto Përkujtues</h1>
+      <label for="where">Te kush / Ku ke me shkuar? *</label>
+      <input type="text" id="where" placeholder="p.sh. Te doktori, Te Beni" />
+
+      <label for="note">Shënim shtesë (opsional)</label>
+      <textarea id="note" placeholder="p.sh. Adresa ose arsyeja"></textarea>
+
+      <div class="row">
+        <div>
+          <label for="date">Data *</label>
+          <input type="date" id="date" />
+        </div>
+        <div>
+          <label for="time">Ora *</label>
+          <input type="time" id="time" />
+        </div>
+      </div>
+
+      <button class="btn btn-success" onclick="addReminder()">Ruaj Përkujtuesin</button>
+    </div>
+
+    <div class="card">
+      <h1>Lista e Takimeve</h1>
+      <div id="list"></div>
+    </div>
+  </div>
+
+  <!-- Ekrani i alarmit si thirrje -->
+  <div id="alarmOverlay">
+    <div class="ring-circle">📞</div>
+    <div id="alarmWhere">TAKIM TANI</div>
+    <div id="alarmNote"></div>
+    <button class="btn btn-danger" style="max-width: 260px; padding: 16px; font-size: 18px;" onclick="stopAlarm()">NDALO ALARMIN</button>
+  </div>
+
+  <script>
+    let reminders = JSON.parse(localStorage.getItem('agjenda_alarm') || '[]');
+    let audioCtx = null;
+    let alarmInterval = null;
+    let voiceInterval = null;
+    let audioReady = false;
+
+    // Vendos datën e sotme si parazgjedhje
+    const nowInit = new Date();
+    document.getElementById('date').value = nowInit.toISOString().split('T')[0];
+
+    function save() {
+      localStorage.setItem('agjenda_alarm', JSON.stringify(reminders));
+    }
+
+    function updateClock() {
+      const now = new Date();
+      document.getElementById('clock').textContent = now.toLocaleTimeString('sq-AL', { hour12: false });
+      checkReminders(now);
+    }
+
+    function enableAudio() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      audioReady = true;
+      const st = document.getElementById('audioStatus');
+      st.textContent = 'Zëri dhe alarmi janë gati!';
+      st.classList.add('ok');
+      document.getElementById('enableBtn').style.display = 'none';
+      // Një bip i shkurtër testues
+      playBeep();
+    }
+
+    function playBeep() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+      gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.4);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.4);
+    }
+
+    function speakText(text) {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = 'sq-AL';
+        u.rate = 0.95;
+        window.speechSynthesis.speak(u);
+      }
+    }
+
+    function triggerAlarm(title, note) {
+      document.getElementById('alarmWhere').textContent = title;
+      document.getElementById('alarmNote').textContent = note || '';
+      document.getElementById('alarmOverlay').classList.add('active');
+
+      const msg = 'Kujdes! Ke takim: ' + title + (note ? '. ' + note : '');
+      playBeep();
+      speakText(msg);
+
+      if (alarmInterval) clearInterval(alarmInterval);
+      if (voiceInterval) clearInterval(voiceInterval);
+
+      alarmInterval = setInterval(playBeep, 1200);
+      voiceInterval = setInterval(() => speakText(msg), 6000);
+    }
+
+    function stopAlarm() {
+      document.getElementById('alarmOverlay').classList.remove('active');
+      if (alarmInterval) clearInterval(alarmInterval);
+      if (voiceInterval) clearInterval(voiceInterval);
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    }
+
+    function testAlarm() {
+      if (!audioReady) enableAudio();
+      triggerAlarm('Test - Te doktori', 'Ky është një testim i alarmit me zë.');
+    }
+
+    function addReminder() {
+      const where = document.getElementById('where').value.trim();
+      const note = document.getElementById('note').value.trim();
+      const date = document.getElementById('date').value;
+      const time = document.getElementById('time').value;
+
+      if (!where || !date || !time) {
+        alert('Plotëso vendin, datën dhe orën!');
+        return;
+      }
+
+      reminders.push({
+        id: Date.now(),
+        where, note, date, time,
+        triggered: false
+      });
+      save();
+      render();
+      document.getElementById('where').value = '';
+      document.getElementById('note').value = '';
+    }
+
+    function deleteReminder(id) {
+      reminders = reminders.filter(r => r.id !== id);
+      save();
+      render();
+    }
+
+    function addToCalendar(id) {
+      const r = reminders.find(x => x.id === id);
+      if (!r) return;
+      const start = r.date.replace(/-/g, '') + 'T' + r.time.replace(':', '') + '00';
+      const ics = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'BEGIN:VEVENT',
+        'DTSTART:' + start,
+        'SUMMARY:' + r.where,
+        'DESCRIPTION:' + (r.note || 'Përkujtues nga Agjenda'),
+        'BEGIN:VALARM',
+        'TRIGGER:-PT0M',
+        'ACTION:DISPLAY',
+        'DESCRIPTION:' + r.where,
+        'END:VALARM',
+        'END:VEVENT',
+        'END:VCALENDAR'
+      ].join('\r\n');
+      const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'takim.ics';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function checkReminders(now) {
+      const d = now.toISOString().split('T')[0];
+      const t = now.toTimeString().slice(0, 5);
+      let changed = false;
+      reminders.forEach(r => {
+        if (!r.triggered && r.date === d && r.time === t) {
+          r.triggered = true;
+          changed = true;
+          triggerAlarm(r.where, r.note);
+        }
+      });
+      if (changed) { save(); render(); }
+    }
+
+    function render() {
+      const list = document.getElementById('list');
+      if (reminders.length === 0) {
+        list.innerHTML = '<div class="sub" style="margin-top:8px;">Nuk ka takime ende.</div>';
+        return;
+      }
+      reminders.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+      list.innerHTML = reminders.map(r => `
+        <div class="item">
+          <div class="item-title">${r.where} ${r.triggered ? '✅' : ''}</div>
+          <div class="item-meta">📅 ${r.date} &nbsp; ⏰ ${r.time}</div>
+          ${r.note ? `<div class="item-note">${r.note}</div>` : ''}
+          <div class="item-actions">
+            <button style="background:#3b82f6;color:#fff;" onclick="addToCalendar(${r.id})">Shto në Kalendar</button>
+            <button style="background:#ef4444;color:#fff;" onclick="deleteReminder(${r.id})">Fshij</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    render();
+    setInterval(updateClock, 1000);
+    updateClock();
+  </script>
+</body>
+</html>
